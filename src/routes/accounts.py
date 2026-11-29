@@ -63,22 +63,19 @@ async def register_user(
     user_data: UserRegistrationRequestSchema,
     db: AsyncSession = Depends(get_db),
 ) -> UserModel:
-    if await get_user_by_email(db, user_data.email):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"A user with this email {user_data.email} already exists.",
-        )
-
-    user_group = await db.scalar(
-        select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
-    )
-    if user_group is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An error occurred during user creation.",
-        )
-
     try:
+        if await get_user_by_email(db, user_data.email):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A user with this email {user_data.email} already exists.",
+            )
+
+        user_group = await db.scalar(
+            select(UserGroupModel).where(UserGroupModel.name == UserGroupEnum.USER)
+        )
+        if user_group is None:
+            raise RuntimeError("Default user group is missing.")
+
         user = UserModel.create(
             email=user_data.email,
             raw_password=user_data.password,
@@ -88,7 +85,9 @@ async def register_user(
         await db.flush()
         db.add(ActivationTokenModel(user_id=cast(int, user.id)))
         await db.commit()
-    except SQLAlchemyError:
+    except HTTPException:
+        raise
+    except Exception:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
