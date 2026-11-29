@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
-from database import accounts_validators
+from database.validators import accounts as accounts_validators
 
 
 class BaseEmailPasswordSchema(BaseModel):

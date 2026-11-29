@@ -248,13 +248,14 @@ async def refresh_access_token(
     token_record = await db.scalar(
         select(RefreshTokenModel).where(RefreshTokenModel.token == token_data.refresh_token)
     )
-    if token_record is None:
+    user_id = payload.get("user_id")
+    if token_record is None or token_record.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token not found.",
         )
 
-    user = await db.get(UserModel, payload.get("user_id"))
+    user = await db.get(UserModel, user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
