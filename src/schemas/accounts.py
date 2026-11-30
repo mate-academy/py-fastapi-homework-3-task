@@ -49,11 +49,11 @@ class UserLoginResponseSchema(BaseModel):
     token_type: str = "bearer"
 
 
-class RefreshTokenRequestSchema(BaseModel):
+class TokenRefreshRequestSchema(BaseModel):
     refresh_token: str
 
 
-class RefreshTokenResponseSchema(BaseModel):
+class TokenRefreshResponseSchema(BaseModel):
     access_token: str
 
 

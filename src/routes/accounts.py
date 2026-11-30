@@ -21,8 +21,8 @@ from schemas.accounts import (
     MessageResponseSchema,
     PasswordResetCompleteRequestSchema,
     PasswordResetRequestSchema,
-    RefreshTokenRequestSchema,
-    RefreshTokenResponseSchema,
+    TokenRefreshRequestSchema,
+    TokenRefreshResponseSchema,
     UserActivationRequestSchema,
     UserLoginRequestSchema,
     UserLoginResponseSchema,
@@ -199,12 +199,12 @@ async def login_user(
     return UserLoginResponseSchema(access_token=access_token, refresh_token=refresh_token)
 
 
-@router.post("/refresh/", response_model=RefreshTokenResponseSchema)
+@router.post("/refresh/", response_model=TokenRefreshResponseSchema)
 async def refresh_access_token(
-    data: RefreshTokenRequestSchema,
+    data: TokenRefreshRequestSchema,
     db: AsyncSession = Depends(get_db),
     jwt_manager: JWTAuthManagerInterface = Depends(get_jwt_auth_manager),
-) -> RefreshTokenResponseSchema:
+) -> TokenRefreshResponseSchema:
     try:
         claims = jwt_manager.decode_refresh_token(data.refresh_token)
     except BaseSecurityError as error:
@@ -225,6 +225,6 @@ async def refresh_access_token(
     if user is None:
         raise HTTPException(404, "User not found.")
 
-    return RefreshTokenResponseSchema(
+    return TokenRefreshResponseSchema(
         access_token=jwt_manager.create_access_token({"user_id": user.id})
     )
