@@ -12,13 +12,17 @@ class AccountEmailSchema(BaseModel):
         return accounts_validators.validate_email(email.lower())
 
 
-class UserRegistrationRequestSchema(AccountEmailSchema):
+class AccountPasswordSchema(AccountEmailSchema):
     password: str
 
     @field_validator("password")
     @classmethod
     def validate_password(cls, password: str) -> str:
         return accounts_validators.validate_password_strength(password)
+
+
+class UserRegistrationRequestSchema(AccountPasswordSchema):
+    pass
 
 
 class UserRegistrationResponseSchema(BaseModel):
@@ -34,9 +38,8 @@ class PasswordResetRequestSchema(AccountEmailSchema):
     pass
 
 
-class PasswordResetCompleteRequestSchema(AccountEmailSchema):
+class PasswordResetCompleteRequestSchema(AccountPasswordSchema):
     token: str
-    password: str
 
 
 class UserLoginRequestSchema(AccountEmailSchema):

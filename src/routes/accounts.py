@@ -66,7 +66,9 @@ async def register_user(
             if await db.scalar(existing_user) is not None:
                 raise HTTPException(409, conflict)
             raise
-    except SQLAlchemyError:
+    except HTTPException:
+        raise
+    except Exception:
         await db.rollback()
         raise HTTPException(500, "An error occurred during user creation.") from None
 
@@ -85,6 +87,8 @@ async def activate_account(
         )
         if user is None:
             raise HTTPException(400, invalid_token)
+        if user.is_active:
+            raise HTTPException(400, "User account is already active.")
 
         token = await db.scalar(
             select(ActivationTokenModel).where(
@@ -94,8 +98,6 @@ async def activate_account(
         )
         if token is None or _is_expired(token.expires_at):
             raise HTTPException(400, invalid_token)
-        if user.is_active:
-            raise HTTPException(400, "User account is already active.")
 
         user.is_active = True
         await db.delete(token)
