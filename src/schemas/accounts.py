@@ -3,4 +3,59 @@ from pydantic import BaseModel, EmailStr, field_validator
 from database import accounts_validators
 
 
-# Write your code here
+class AccountEmailSchema(BaseModel):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, email: str) -> str:
+        return accounts_validators.validate_email(email.lower())
+
+
+class UserRegistrationRequestSchema(AccountEmailSchema):
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, password: str) -> str:
+        return accounts_validators.validate_password_strength(password)
+
+
+class UserRegistrationResponseSchema(BaseModel):
+    id: int
+    email: EmailStr
+
+
+class UserActivationRequestSchema(AccountEmailSchema):
+    token: str
+
+
+class PasswordResetRequestSchema(AccountEmailSchema):
+    pass
+
+
+class PasswordResetCompleteRequestSchema(AccountEmailSchema):
+    token: str
+    password: str
+
+
+class UserLoginRequestSchema(AccountEmailSchema):
+    password: str
+
+
+class UserLoginResponseSchema(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
+class RefreshTokenRequestSchema(BaseModel):
+    refresh_token: str
+
+
+class RefreshTokenResponseSchema(BaseModel):
+    access_token: str
+
+
+class MessageResponseSchema(BaseModel):
+    message: str
