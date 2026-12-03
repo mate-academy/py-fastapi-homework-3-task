@@ -5,6 +5,7 @@ from schemas.movies import (
     MovieCreateSchema,
     MovieUpdateSchema
 )
+
 from schemas.accounts import (
     UserRegistrationRequestSchema,
     UserRegistrationResponseSchema,
