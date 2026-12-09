@@ -510,6 +510,11 @@ async def test_reset_password_success(client, db_session, seed_user_groups):
 
     await db_session.refresh(created_user)
     assert created_user.verify_password(new_password), "Password should be updated successfully in the database."
+    login_response = await client.post(
+        "/api/v1/accounts/login/",
+        json={"email": registration_payload["email"], "password": new_password},
+    )
+    assert login_response.status_code == 201, "User should be able to log in with the reset password."
 
 
 @pytest.mark.asyncio

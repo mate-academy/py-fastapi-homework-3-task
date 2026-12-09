@@ -121,6 +121,14 @@ class UserModel(Base):
         validators.validate_password_strength(raw_password)
         self._hashed_password = hash_password(raw_password)
 
+    @property
+    def hashed_password(self) -> str:
+        return self._hashed_password
+
+    @hashed_password.setter
+    def hashed_password(self, hashed_password: str) -> None:
+        self._hashed_password = hashed_password
+
     def verify_password(self, raw_password: str) -> bool:
         """
         Verify the provided password against the stored hashed password.
