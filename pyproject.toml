@@ -5,7 +5,8 @@ description = "Mate task for first lesson"
 authors = ["Yurii Okal <yurii.okal@mate.com>"]
 
 [tool.poetry.dependencies]
-python = "^3.10"
+python = ">=3.11,<4.0"
+pydantic = "^2.10.0"
 fastapi = "^0.115.6"
 sqlalchemy = "^2.0.36"
 pytest = "^8.3.4"
