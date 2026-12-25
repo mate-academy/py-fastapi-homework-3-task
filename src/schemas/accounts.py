@@ -20,7 +20,7 @@ def _validate_strong_password(value: str) -> str:
             "Password must contain at least one special character: "
             "@, $, !, %, *, ?, #, &."
         )
-    if not re.fullmatch(r"[A-Za-z\d@$!%*?&#]+", value):
+    if not re.fullmatch(r"[A-Za-z\d@$!%*?&#._+-]+", value):
         raise ValueError("Password contains unsupported characters.")
     return value
 

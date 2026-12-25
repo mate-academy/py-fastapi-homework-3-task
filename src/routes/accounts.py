@@ -51,25 +51,25 @@ async def register_user(
     user_data: UserRegistrationRequestSchema,
     db: AsyncSession = Depends(get_db),
 ) -> UserModel:
-    stmt = select(UserModel).where(UserModel.email == user_data.email)
-    existing_user = (await db.execute(stmt)).scalar_one_or_none()
-    if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"A user with this email {user_data.email} already exists.",
-        )
-
-    group_stmt = select(UserGroupModel).where(
-        UserGroupModel.name == UserGroupEnum.USER
-    )
-    user_group = (await db.execute(group_stmt)).scalar_one_or_none()
-    if user_group is None:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="An error occurred during user creation.",
-        )
-
     try:
+        stmt = select(UserModel).where(UserModel.email == user_data.email)
+        existing_user = (await db.execute(stmt)).scalar_one_or_none()
+        if existing_user is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"A user with this email {user_data.email} already exists.",
+            )
+
+        group_stmt = select(UserGroupModel).where(
+            UserGroupModel.name == UserGroupEnum.USER
+        )
+        user_group = (await db.execute(group_stmt)).scalar_one_or_none()
+        if user_group is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="An error occurred during user creation.",
+            )
+
         user = UserModel.create(
             email=user_data.email,
             raw_password=user_data.password,
@@ -84,6 +84,8 @@ async def register_user(
         await db.commit()
         await db.refresh(user)
         return user
+    except HTTPException:
+        raise
     except Exception:
         await db.rollback()
         raise HTTPException(
