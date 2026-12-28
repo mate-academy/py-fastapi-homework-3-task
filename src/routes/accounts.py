@@ -297,16 +297,10 @@ async def refresh_access_token(
             detail="Token has expired.",
         )
     except BaseSecurityError as exc:
-        message = str(exc)
-        if "expired" in message.lower():
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Token has expired.",
-            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=message or "Invalid refresh token.",
-        )
+            detail=str(exc),
+        ) from exc
 
     user_id = payload.get("user_id")
     if user_id is None:
