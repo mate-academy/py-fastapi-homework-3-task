@@ -320,10 +320,16 @@ async def refresh_access_token(
         )
     )
 
-    if token_record is None or is_expired(token_record.expires_at):
+    if token_record is None:
         raise HTTPException(
             status_code=401,
             detail="Refresh token not found.",
+        )
+
+    if is_expired(token_record.expires_at):
+        raise HTTPException(
+            status_code=400,
+            detail="Token has expired.",
         )
 
     user_id = token_data.get("user_id")
