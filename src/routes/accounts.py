@@ -18,7 +18,6 @@ from database import (
     get_db,
 )
 from exceptions import BaseSecurityError
-from exceptions.security import TokenExpiredError
 from schemas import (
     MessageResponseSchema,
     PasswordResetCompleteRequestSchema,
@@ -291,11 +290,6 @@ async def refresh_access_token(
 ) -> TokenRefreshResponseSchema:
     try:
         payload = jwt_manager.decode_refresh_token(token_data.refresh_token)
-    except TokenExpiredError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Token has expired.",
-        )
     except BaseSecurityError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
