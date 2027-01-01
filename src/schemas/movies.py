@@ -1,172 +1,199 @@
-from datetime import date, datetime, timezone
-from typing import Any, Optional
+from datetime import date, datetime
+from typing import Optional, List
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
-from database.models import MovieStatusEnum
-
-
-def _add_one_year(d: date) -> date:
-    try:
-        return d.replace(year=d.year + 1)
-    except ValueError:
-        return d.replace(month=2, day=28, year=d.year + 1)
-
-
-def _extract_names(items: Any) -> Any:
-    if items is None or not isinstance(items, (list, tuple, set)):
-        return items
-    result = []
-    for item in items:
-        if isinstance(item, str):
-            result.append(item)
-        else:
-            name = getattr(item, "name", None)
-            if name is not None:
-                result.append(name)
-    return result
+from database.models.movies import MovieStatusEnum
+from schemas.examples.movies import (
+    country_schema_example,
+    language_schema_example,
+    genre_schema_example,
+    actor_schema_example,
+    movie_item_schema_example,
+    movie_list_response_schema_example,
+    movie_create_schema_example,
+    movie_detail_schema_example,
+    movie_update_schema_example
+)
 
 
-def validate_release_date(value: Optional[date]) -> Optional[date]:
-    if value is None:
-        return None
-    today = datetime.now(timezone.utc).date()
-    if value > _add_one_year(today):
-        raise ValueError("Release date cannot be more than one year in the future.")
-    return value
-
-
-def normalize_country(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
-    normalized = value.strip().upper()
-    if not normalized:
-        raise ValueError("Country cannot be empty.")
-    return normalized
-
-
-class NamedEntitySchema(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class LanguageSchema(BaseModel):
     id: int
     name: str
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                language_schema_example
+            ]
+        }
+    }
 
 
 class CountrySchema(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
     code: str
-    name: Optional[str] = None
+    name: Optional[str]
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                country_schema_example
+            ]
+        }
+    }
 
 
-class MovieListItemSchema(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class GenreSchema(BaseModel):
     id: int
     name: str
-    date: date
-    score: Optional[float] = None
-    overview: Optional[str] = None
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                genre_schema_example
+            ]
+        }
+    }
+
+
+class ActorSchema(BaseModel):
+    id: int
+    name: str
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                actor_schema_example
+            ]
+        }
+    }
 
 
 class MovieBaseSchema(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255)
+    name: str = Field(..., max_length=255)
     date: date
+    score: float = Field(..., ge=0, le=100)
+    overview: str
     status: MovieStatusEnum
-    country: str = Field(..., min_length=1, max_length=100)
+    budget: float = Field(..., ge=0)
+    revenue: float = Field(..., ge=0)
 
-    _validate_date = field_validator("date")(validate_release_date)
-    _normalize_country = field_validator("country")(normalize_country)
+    model_config = {
+        "from_attributes": True
+    }
 
-
-class MovieCreateSchema(MovieBaseSchema):
-    score: Optional[float] = None
-    overview: Optional[str] = None
-    budget: Optional[float] = None
-    revenue: Optional[float] = None
-    genres: list[str] = Field(default_factory=list)
-    actors: list[str] = Field(default_factory=list)
-    languages: list[str] = Field(default_factory=list)
-
-
-class MovieUpdateSchema(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: Optional[str] = Field(default=None, min_length=1, max_length=255)
-    date: Optional[date] = None
-    status: Optional[MovieStatusEnum] = None
-    country: Optional[str] = Field(default=None, min_length=1, max_length=100)
-    score: Optional[float] = None
-    overview: Optional[str] = None
-    budget: Optional[float] = None
-    revenue: Optional[float] = None
-    genres: Optional[list[str]] = None
-    actors: Optional[list[str]] = None
-    languages: Optional[list[str]] = None
-
-    @model_validator(mode="before")
+    @field_validator("date")
     @classmethod
-    def reject_explicit_nulls(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            for field_name in cls.model_fields:
-                if field_name in data and data[field_name] is None:
-                    raise ValueError(f"Field '{field_name}' cannot be null.")
-        return data
-
-    _validate_date = field_validator("date")(validate_release_date)
-    _normalize_country = field_validator("country")(normalize_country)
+    def validate_date(cls, value):
+        current_year = datetime.now().year
+        if value.year > current_year + 1:
+            raise ValueError(f"The year in 'date' cannot be greater than {current_year + 1}.")
+        return value
 
 
-class MovieDetailSchema(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class MovieDetailSchema(MovieBaseSchema):
+    id: int
+    country: CountrySchema
+    genres: List[GenreSchema]
+    actors: List[ActorSchema]
+    languages: List[LanguageSchema]
 
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                movie_detail_schema_example
+            ]
+        }
+    }
+
+
+class MovieListItemSchema(BaseModel):
     id: int
     name: str
     date: date
-    status: MovieStatusEnum
-    country: CountrySchema
-    score: Optional[float] = None
-    overview: Optional[str] = None
-    budget: Optional[float] = None
-    revenue: Optional[float] = None
-    genres: list[NamedEntitySchema] = Field(default_factory=list)
-    actors: list[NamedEntitySchema] = Field(default_factory=list)
-    languages: list[NamedEntitySchema] = Field(default_factory=list)
+    score: float
+    overview: str
 
-    @model_validator(mode="before")
-    @classmethod
-    def normalize_orm_relations(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            return data
-        return {
-            "id": getattr(data, "id"),
-            "name": getattr(data, "name"),
-            "date": getattr(data, "date"),
-            "status": getattr(data, "status"),
-            "country": getattr(data, "country"),
-            "score": getattr(data, "score", None),
-            "overview": getattr(data, "overview", None),
-            "budget": getattr(data, "budget", None),
-            "revenue": getattr(data, "revenue", None),
-            "genres": getattr(data, "genres", None) or [],
-            "actors": getattr(data, "actors", None) or [],
-            "languages": getattr(data, "languages", None) or [],
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                movie_item_schema_example
+            ]
         }
-
-
-MovieResponseSchema = MovieDetailSchema
+    }
 
 
 class MovieListResponseSchema(BaseModel):
-    movies: list[MovieListItemSchema]
-    prev_page: Optional[str] = None
-    next_page: Optional[str] = None
-    total_items: int
+    movies: List[MovieListItemSchema]
+    prev_page: Optional[str]
+    next_page: Optional[str]
     total_pages: int
-    page: int
-    per_page: int
+    total_items: int
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                movie_list_response_schema_example
+            ]
+        }
+    }
 
 
-class MovieUpdateResponseSchema(BaseModel):
-    detail: str
+class MovieCreateSchema(BaseModel):
+    name: str
+    date: date
+    score: float = Field(..., ge=0, le=100)
+    overview: str
+    status: MovieStatusEnum
+    budget: float = Field(..., ge=0)
+    revenue: float = Field(..., ge=0)
+    country: str
+    genres: List[str]
+    actors: List[str]
+    languages: List[str]
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                movie_create_schema_example
+            ]
+        }
+    }
+
+    @field_validator("country", mode="before")
+    @classmethod
+    def normalize_country(cls, value: str) -> str:
+        return value.upper()
+
+    @field_validator("genres", "actors", "languages", mode="before")
+    @classmethod
+    def normalize_list_fields(cls, value: List[str]) -> List[str]:
+        return [item.title() for item in value]
+
+
+class MovieUpdateSchema(BaseModel):
+    name: Optional[str] = None
+    date: Optional[date] = None
+    score: Optional[float] = Field(None, ge=0, le=100)
+    overview: Optional[str] = None
+    status: Optional[MovieStatusEnum] = None
+    budget: Optional[float] = Field(None, ge=0)
+    revenue: Optional[float] = Field(None, ge=0)
+
+    model_config = {
+        "from_attributes": True,
+        "json_schema_extra": {
+            "examples": [
+                movie_update_schema_example
+            ]
+        }
+    }

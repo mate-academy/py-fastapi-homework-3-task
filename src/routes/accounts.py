@@ -83,9 +83,7 @@ async def register_user(
         await db.commit()
         await db.refresh(user)
         return user
-    except HTTPException:
-        raise
-    except Exception:
+    except SQLAlchemyError:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -128,17 +126,25 @@ async def activate_account(
         )
 
     expires_at = _ensure_utc(cast(datetime, token_record.expires_at))
-    if expires_at <= datetime.now(timezone.utc):
+    is_expired = expires_at <= datetime.now(timezone.utc)
+
+    try:
+        if not is_expired:
+            user.is_active = True
         await db.delete(token_record)
         await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while activating the account.",
+        )
+
+    if is_expired:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired activation token.",
         )
-
-    user.is_active = True
-    await db.delete(token_record)
-    await db.commit()
 
     return MessageResponseSchema(message="User account activated successfully.")
 
@@ -161,14 +167,21 @@ async def request_password_reset(
     if user is None or not user.is_active:
         return response_message
 
-    await db.execute(
-        delete(PasswordResetTokenModel).where(
-            PasswordResetTokenModel.user_id == cast(int, user.id)
+    try:
+        await db.execute(
+            delete(PasswordResetTokenModel).where(
+                PasswordResetTokenModel.user_id == cast(int, user.id)
+            )
         )
-    )
-    reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
-    db.add(reset_token)
-    await db.commit()
+        reset_token = PasswordResetTokenModel(user_id=cast(int, user.id))
+        db.add(reset_token)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An error occurred while processing the request.",
+        )
 
     return response_message
 
